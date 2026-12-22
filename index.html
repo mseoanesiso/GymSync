@@ -1,0 +1,1752 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#090d16">
+    <title>GymSync - Rutinas y Coordinación</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        obsidian: '#090d16',
+                        cardDark: '#111827',
+                        borderDark: '#1f2937',
+                        electric: '#06b6d4',
+                        emeraldAccent: '#10b981'
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        body {
+            background-color: #090d16;
+            color: #f3f4f6;
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .check-btn.checked {
+            background-color: #10b981;
+            border-color: #10b981;
+            color: #090d16;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .animate-slide-up {
+            animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between pb-24 selection:bg-electric selection:text-obsidian">
+
+    <header class="sticky top-0 z-30 bg-obsidian/90 backdrop-blur-md border-b border-borderDark px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-electric to-emeraldAccent flex items-center justify-center shadow-lg shadow-electric/20">
+                <i class="fa-solid fa-dumbbell text-obsidian text-base"></i>
+            </div>
+            <div>
+                <h1 class="text-base font-bold tracking-tight text-white leading-none">GymSync</h1>
+                <p id="header-subtitle" class="text-[11px] text-gray-400 mt-0.5">Modo Local</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <button id="timer-trigger-btn" onclick="openTimerModal()" class="flex items-center gap-1.5 bg-cardDark border border-borderDark hover:border-electric/60 px-3 py-1.5 rounded-full text-xs font-medium text-electric transition">
+                <i class="fa-regular fa-clock"></i>
+                <span id="header-timer-text">Descanso</span>
+            </button>
+        </div>
+    </header>
+
+    <main id="app-content" class="flex-1 w-full max-w-md mx-auto px-4 pt-4"></main>
+
+    <nav class="fixed bottom-0 left-0 right-0 z-40 bg-obsidian/95 backdrop-blur-lg border-t border-borderDark px-1 py-2">
+        <div class="max-w-md mx-auto grid grid-cols-5 gap-1">
+            <button onclick="switchTab('entreno')" data-tab="entreno" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition text-electric">
+                <i class="fa-solid fa-dumbbell text-base mb-0.5"></i>
+                <span class="text-[10px] font-semibold">Entreno</span>
+            </button>
+            <button onclick="switchTab('progreso')" data-tab="progreso" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition text-gray-500 hover:text-gray-300">
+                <i class="fa-solid fa-chart-line text-base mb-0.5"></i>
+                <span class="text-[10px] font-medium">Progreso</span>
+            </button>
+            <button onclick="switchTab('amigos')" data-tab="amigos" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition text-gray-500 hover:text-gray-300">
+                <i class="fa-solid fa-user-group text-base mb-0.5"></i>
+                <span class="text-[10px] font-medium">Amigos</span>
+            </button>
+            <button onclick="switchTab('coordinar')" data-tab="coordinar" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition text-gray-500 hover:text-gray-300">
+                <i class="fa-solid fa-comments text-base mb-0.5"></i>
+                <span class="text-[10px] font-medium">Coordinar</span>
+            </button>
+            <button onclick="switchTab('perfil')" data-tab="perfil" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition text-gray-500 hover:text-gray-300">
+                <i class="fa-solid fa-user text-base mb-0.5"></i>
+                <span class="text-[10px] font-medium">Perfil</span>
+            </button>
+        </div>
+    </nav>
+
+    <div id="timer-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-end justify-center">
+        <div class="bg-cardDark border border-borderDark w-full max-w-md rounded-t-3xl p-5 animate-slide-up">
+            <div class="w-10 h-1 bg-gray-700 rounded-full mx-auto mb-4"></div>
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-stopwatch text-electric"></i> Temporizador y Turnos
+                </h3>
+                <button onclick="closeTimerModal()" class="text-gray-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="bg-obsidian border border-borderDark rounded-2xl p-3 mb-3 flex items-center justify-between">
+                <div>
+                    <p class="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">Le toca a</p>
+                    <p id="timer-turn-name" class="text-sm font-bold text-emeraldAccent">Tú</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="openTurnNamesModal()" class="text-[11px] bg-cardDark border border-borderDark text-gray-300 px-2.5 py-1.5 rounded-lg">Turnos</button>
+                    <button onclick="nextTurn()" class="text-[11px] bg-electric/15 border border-electric/40 text-electric font-bold px-2.5 py-1.5 rounded-lg">Siguiente</button>
+                </div>
+            </div>
+            <div class="text-center py-5 bg-obsidian rounded-2xl border border-borderDark mb-4">
+                <div id="timer-display" class="text-5xl font-extrabold tracking-tight text-white font-mono">01:30</div>
+                <p id="timer-status" class="text-xs text-gray-400 mt-2">Listo para empezar</p>
+            </div>
+            <div class="grid grid-cols-3 gap-2 mb-4">
+                <button onclick="setTimerSeconds(60)" class="py-2.5 rounded-xl bg-obsidian border border-borderDark hover:border-electric text-sm font-semibold text-gray-200">60s</button>
+                <button onclick="setTimerSeconds(90)" class="py-2.5 rounded-xl bg-obsidian border border-borderDark hover:border-electric text-sm font-semibold text-gray-200">90s</button>
+                <button onclick="setTimerSeconds(120)" class="py-2.5 rounded-xl bg-obsidian border border-borderDark hover:border-electric text-sm font-semibold text-gray-200">120s</button>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <button id="timer-start-btn" onclick="toggleTimer()" class="py-3 rounded-xl bg-electric hover:bg-cyan-400 text-obsidian font-bold text-sm flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-play"></i> Iniciar
+                </button>
+                <button onclick="resetTimer()" class="py-3 rounded-xl bg-gray-800 hover:bg-gray-700 text-white font-semibold text-sm flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-rotate-right"></i> Reiniciar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="custom-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center">
+        <div id="custom-modal-content" class="bg-cardDark border border-borderDark w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 max-h-[85vh] overflow-y-auto animate-slide-up"></div>
+    </div>
+
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden bg-emeraldAccent text-obsidian font-semibold text-xs px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2">
+        <i class="fa-solid fa-circle-check"></i>
+        <span id="toast-msg">Guardado</span>
+    </div>
+
+    <script>
+        var SUPABASE_URL = 'https://eulxppwooutdfvgjyiob.supabase.co';
+        var SUPABASE_ANON_KEY = 'sb_publishable_DKsAsVkMk4gn1s39KjXNGg_C7ZojH-7';
+
+        var supabaseClient = null;
+        var isSupabaseConfigured = false;
+        var isSupabaseConnected = false;
+        var realtimeChannels = [];
+
+        var STORAGE_KEY = 'gymsync_supabase_v1';
+
+        var currentTab = 'entreno';
+        var progressSubTab = 'ejercicios';
+        var coordSubTab = 'planes';
+        var chartMode = 'weight';
+        var selectedExerciseForChart = '';
+        var exerciseChartInstance = null;
+        var weightChartInstance = null;
+        var calYear = new Date().getFullYear();
+        var calMonth = new Date().getMonth();
+        var selectedCalDate = '';
+
+        var timerTotalSeconds = 90;
+        var timerRemaining = 90;
+        var timerInterval = null;
+        var isTimerRunning = false;
+        var turnList = ['Tú'];
+        var currentTurnIndex = 0;
+
+        var appState = {
+            onboarded: false,
+            profile: {
+                id: '',
+                name: '',
+                friend_code: '',
+                preferred_time: '18:30',
+                is_training: false,
+                active_routine_name: '',
+                energy: 'Normal',
+                exercises_summary: []
+            },
+            activeRoutineId: '',
+            currentEnergy: 'Normal',
+            postMatchTag: false,
+            routines: [],
+            history: [],
+            weightLogs: [],
+            friends: [],
+            coordPosts: [],
+            chatMessages: []
+        };
+
+        var TEMPLATE_ROUTINES = [
+            {
+                id: 'tpl-empuje',
+                name: 'Empuje (Pecho/Hombro/Tríceps)',
+                shortName: 'Empuje',
+                exercises: [
+                    { id: 'tpl-ex1', name: 'Press de Banca con Barra', note: '', sets: [{ weight: 60, reps: 8, done: false }, { weight: 60, reps: 8, done: false }, { weight: 65, reps: 6, done: false }] },
+                    { id: 'tpl-ex2', name: 'Press Militar con Mancuernas', note: '', sets: [{ weight: 18, reps: 10, done: false }, { weight: 18, reps: 10, done: false }] },
+                    { id: 'tpl-ex3', name: 'Elevaciones Laterales', note: '', sets: [{ weight: 10, reps: 15, done: false }, { weight: 10, reps: 15, done: false }] }
+                ]
+            },
+            {
+                id: 'tpl-tiron',
+                name: 'Tirón (Espalda/Bíceps)',
+                shortName: 'Tirón',
+                exercises: [
+                    { id: 'tpl-ex4', name: 'Jalón al Pecho', note: '', sets: [{ weight: 55, reps: 10, done: false }, { weight: 60, reps: 8, done: false }, { weight: 60, reps: 8, done: false }] },
+                    { id: 'tpl-ex5', name: 'Remo con Barra', note: '', sets: [{ weight: 55, reps: 10, done: false }, { weight: 55, reps: 10, done: false }] },
+                    { id: 'tpl-ex6', name: 'Curl de Bíceps', note: '', sets: [{ weight: 14, reps: 12, done: false }, { weight: 14, reps: 10, done: false }] }
+                ]
+            },
+            {
+                id: 'tpl-pierna',
+                name: 'Pierna',
+                shortName: 'Pierna',
+                exercises: [
+                    { id: 'tpl-ex7', name: 'Sentadilla Trasera', note: '', sets: [{ weight: 80, reps: 8, done: false }, { weight: 85, reps: 6, done: false }, { weight: 90, reps: 5, done: false }] },
+                    { id: 'tpl-ex8', name: 'Peso Muerto Rumano', note: '', sets: [{ weight: 70, reps: 10, done: false }, { weight: 70, reps: 10, done: false }] },
+                    { id: 'tpl-ex9', name: 'Prensa de Piernas', note: '', sets: [{ weight: 120, reps: 12, done: false }, { weight: 120, reps: 12, done: false }] }
+                ]
+            }
+        ];
+
+        function escapeHtml(str) {
+            if (str === null || str === undefined) { return ''; }
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function generateFriendCode() {
+            var num = Math.floor(100 + Math.random() * 900);
+            var letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+            var l = letters.charAt(Math.floor(Math.random() * letters.length));
+            return 'GYM-' + l + String(num).substring(0, 2);
+        }
+
+        function generateUid() {
+            return 'u-' + Date.now().toString(36) + '-' + Math.random().toString(36).substring(2, 8);
+        }
+
+        function showToast(msg) {
+            var toast = document.getElementById('toast');
+            var msgEl = document.getElementById('toast-msg');
+            if (!toast || !msgEl) { return; }
+            msgEl.textContent = msg;
+            toast.classList.remove('hidden');
+            setTimeout(function () { toast.classList.add('hidden'); }, 2400);
+        }
+
+        function copyText(text, successMsg) {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMsg || 'Copiado al portapapeles');
+            } catch (err) {
+                showToast('No se pudo copiar');
+            }
+            document.body.removeChild(ta);
+        }
+
+        function loadLocalState() {
+            try {
+                var raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    var parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') {
+                        appState = Object.assign(appState, parsed);
+                    }
+                }
+            } catch (err) {
+                console.error(err);
+            }
+            if (!appState.profile) {
+                appState.profile = {
+                    id: generateUid(),
+                    name: '',
+                    friend_code: generateFriendCode(),
+                    preferred_time: '18:30',
+                    is_training: false,
+                    active_routine_name: '',
+                    energy: 'Normal',
+                    exercises_summary: []
+                };
+            }
+            if (!appState.profile.id) { appState.profile.id = generateUid(); }
+            if (!appState.profile.friend_code) { appState.profile.friend_code = generateFriendCode(); }
+            if (!Array.isArray(appState.routines)) { appState.routines = []; }
+            if (!Array.isArray(appState.history)) { appState.history = []; }
+            if (!Array.isArray(appState.weightLogs)) { appState.weightLogs = []; }
+            if (!Array.isArray(appState.friends)) { appState.friends = []; }
+            if (!Array.isArray(appState.coordPosts)) { appState.coordPosts = []; }
+            if (!Array.isArray(appState.chatMessages)) { appState.chatMessages = []; }
+            if (appState.profile.name) { turnList = [appState.profile.name]; }
+        }
+
+        function saveLocalState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        function checkSupabaseConfig() {
+            var urlOk = SUPABASE_URL && SUPABASE_URL.indexOf('PEGA_AQUI') === -1 && SUPABASE_URL.indexOf('http') === 0;
+            var keyOk = SUPABASE_ANON_KEY && SUPABASE_ANON_KEY.indexOf('PEGA_AQUI') === -1 && SUPABASE_ANON_KEY.length > 20;
+            isSupabaseConfigured = !!(urlOk && keyOk && window.supabase && window.supabase.createClient);
+            updateHeaderSubtitle();
+            return isSupabaseConfigured;
+        }
+
+        function updateHeaderSubtitle() {
+            var sub = document.getElementById('header-subtitle');
+            if (!sub) { return; }
+            if (isSupabaseConnected) {
+                sub.textContent = 'En vivo con Supabase';
+                sub.className = 'text-[11px] text-emeraldAccent mt-0.5';
+            } else if (isSupabaseConfigured) {
+                sub.textContent = 'Conectando a Supabase...';
+                sub.className = 'text-[11px] text-amber-400 mt-0.5';
+            } else {
+                sub.textContent = 'Modo Local (sin claves)';
+                sub.className = 'text-[11px] text-gray-400 mt-0.5';
+            }
+        }
+
+        function initSupabase() {
+            if (!checkSupabaseConfig()) { return; }
+            try {
+                supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+                isSupabaseConnected = true;
+                updateHeaderSubtitle();
+                if (appState.onboarded && appState.profile.name) {
+                    syncProfileToSupabase();
+                }
+                fetchFriendsFromSupabase();
+                fetchCoordPostsFromSupabase();
+                fetchChatMessagesFromSupabase();
+                setupRealtimeSubscriptions();
+            } catch (err) {
+                console.error(err);
+                isSupabaseConnected = false;
+                updateHeaderSubtitle();
+            }
+        }
+
+        function getActiveRoutine() {
+            var i;
+            for (i = 0; i < appState.routines.length; i++) {
+                if (appState.routines[i].id === appState.activeRoutineId) {
+                    return appState.routines[i];
+                }
+            }
+            return appState.routines.length > 0 ? appState.routines[0] : null;
+        }
+
+        function buildExercisesSummary(routine) {
+            if (!routine || !routine.exercises) { return []; }
+            return routine.exercises.map(function (ex) {
+                var maxW = 0;
+                var j;
+                for (j = 0; j < ex.sets.length; j++) {
+                    var w = Number(ex.sets[j].weight) || 0;
+                    if (w > maxW) { maxW = w; }
+                }
+                return {
+                    name: ex.name,
+                    setsText: String(ex.sets.length) + ' series' + (maxW > 0 ? ' @ ' + String(maxW) + 'kg' : ''),
+                    sets: ex.sets.map(function (s) { return { weight: Number(s.weight) || 0, reps: Number(s.reps) || 0 }; })
+                };
+            });
+        }
+
+        function syncProfileToSupabase() {
+            var active = getActiveRoutine();
+            appState.profile.active_routine_name = active ? active.name : '';
+            appState.profile.energy = appState.currentEnergy + (appState.postMatchTag ? ' (Post-partido)' : '');
+            appState.profile.exercises_summary = buildExercisesSummary(active);
+            saveLocalState();
+            if (!isSupabaseConnected || !supabaseClient || !appState.profile.name) { return; }
+            var payload = {
+                id: appState.profile.id,
+                name: appState.profile.name,
+                friend_code: appState.profile.friend_code,
+                preferred_time: appState.profile.preferred_time || '18:30',
+                is_training: !!appState.profile.is_training,
+                active_routine_name: appState.profile.active_routine_name,
+                energy: appState.profile.energy,
+                exercises_summary: appState.profile.exercises_summary,
+                updated_at: new Date().toISOString()
+            };
+            supabaseClient.from('profiles').upsert(payload).then(function (res) {
+                if (res.error) { console.error(res.error); }
+            });
+        }
+
+        function fetchFriendsFromSupabase() {
+            if (!isSupabaseConnected || !supabaseClient) { return; }
+            supabaseClient.from('friendships').select('friend_id').eq('user_id', appState.profile.id).then(function (res) {
+                if (res.error || !res.data || res.data.length === 0) {
+                    appState.friends = [];
+                    saveLocalState();
+                    if (currentTab === 'amigos') { render(); }
+                    return;
+                }
+                var ids = res.data.map(function (row) { return row.friend_id; });
+                supabaseClient.from('profiles').select('*').in('id', ids).then(function (profRes) {
+                    if (!profRes.error && profRes.data) {
+                        appState.friends = profRes.data;
+                        saveLocalState();
+                        if (currentTab === 'amigos' || currentTab === 'coordinar') { render(); }
+                    }
+                });
+            });
+        }
+
+        function fetchCoordPostsFromSupabase() {
+            if (!isSupabaseConnected || !supabaseClient) { return; }
+            supabaseClient.from('coord_posts').select('*').order('created_at', { ascending: false }).limit(30).then(function (res) {
+                if (!res.error && res.data) {
+                    appState.coordPosts = res.data;
+                    saveLocalState();
+                    if (currentTab === 'coordinar' && coordSubTab === 'planes') { render(); }
+                }
+            });
+        }
+
+        function fetchChatMessagesFromSupabase() {
+            if (!isSupabaseConnected || !supabaseClient) { return; }
+            supabaseClient.from('chat_messages').select('*').order('created_at', { ascending: true }).limit(80).then(function (res) {
+                if (!res.error && res.data) {
+                    appState.chatMessages = res.data;
+                    saveLocalState();
+                    if (currentTab === 'coordinar' && coordSubTab === 'chat') {
+                        render();
+                        scrollChatToBottom();
+                    }
+                }
+            });
+        }
+
+        function setupRealtimeSubscriptions() {
+            if (!isSupabaseConnected || !supabaseClient) { return; }
+            var ch = supabaseClient.channel('gymsync-live')
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, function () {
+                    fetchFriendsFromSupabase();
+                })
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, function () {
+                    fetchFriendsFromSupabase();
+                })
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'coord_posts' }, function () {
+                    fetchCoordPostsFromSupabase();
+                })
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_messages' }, function () {
+                    fetchChatMessagesFromSupabase();
+                })
+                .subscribe();
+            realtimeChannels.push(ch);
+        }
+
+        function getSupabaseBannerHtml() {
+            if (isSupabaseConfigured) { return ''; }
+            return '<div class="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3 mb-4 flex items-start gap-2.5">' +
+                '<i class="fa-solid fa-plug-circle-exclamation text-amber-400 mt-0.5 text-sm"></i>' +
+                '<div class="text-[11px] text-amber-200 leading-relaxed">' +
+                '<strong>Modo local activo:</strong> Pega tu <code class="bg-black/40 px-1 rounded">SUPABASE_URL</code> y <code class="bg-black/40 px-1 rounded">SUPABASE_ANON_KEY</code> al inicio del script para activar amigos en vivo, planes y chat en tiempo real.' +
+                '</div></div>';
+        }
+
+        function openCustomModal(html) {
+            var content = document.getElementById('custom-modal-content');
+            var modal = document.getElementById('custom-modal');
+            if (!content || !modal) { return; }
+            content.innerHTML = html;
+            modal.classList.remove('hidden');
+        }
+
+        function closeCustomModal() {
+            var modal = document.getElementById('custom-modal');
+            if (modal) { modal.classList.add('hidden'); }
+        }
+
+        function openOnboardingModal() {
+            var html = '<div class="text-center mb-4">' +
+                '<div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-electric to-emeraldAccent mx-auto flex items-center justify-center text-obsidian text-2xl font-extrabold mb-3">' +
+                '<i class="fa-solid fa-dumbbell"></i></div>' +
+                '<h2 class="text-lg font-extrabold text-white">Bienvenido a GymSync</h2>' +
+                '<p class="text-xs text-gray-400 mt-1">Configura tu perfil. Tus rutinas e historial son privados en tu dispositivo.</p>' +
+                '</div>' +
+                '<div class="space-y-3 mb-4">' +
+                '<div><label class="block text-xs font-semibold text-gray-400 mb-1">Tu nombre</label>' +
+                '<input id="ob-name" type="text" placeholder="Ej: Dani" class="w-full bg-obsidian border border-borderDark rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-electric"></div>' +
+                '<div><label class="block text-xs font-semibold text-gray-400 mb-1">Hora habitual de entreno</label>' +
+                '<input id="ob-time" type="time" value="18:30" class="w-full bg-obsidian border border-borderDark rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-electric"></div>' +
+                '</div>' +
+                '<button onclick="completeOnboarding()" class="w-full py-3 rounded-xl bg-electric hover:bg-cyan-400 text-obsidian font-bold text-sm">Empezar a entrenar</button>';
+            openCustomModal(html);
+        }
+
+        function completeOnboarding() {
+            var nameEl = document.getElementById('ob-name');
+            var timeEl = document.getElementById('ob-time');
+            var name = nameEl ? nameEl.value.trim() : '';
+            var time = timeEl ? timeEl.value : '18:30';
+            if (!name) {
+                showToast('Escribe tu nombre');
+                return;
+            }
+            appState.onboarded = true;
+            appState.profile.name = name;
+            appState.profile.preferred_time = time;
+            if (!appState.profile.friend_code) { appState.profile.friend_code = generateFriendCode(); }
+            if (!appState.profile.id) { appState.profile.id = generateUid(); }
+            turnList = [name];
+            saveLocalState();
+            syncProfileToSupabase();
+            closeCustomModal();
+            showToast('Perfil creado: ' + appState.profile.friend_code);
+            render();
+        }
+
+        function getLastRecordForExercise(exName) {
+            var target = String(exName || '').toLowerCase().trim();
+            var i;
+            for (i = 0; i < appState.history.length; i++) {
+                var sess = appState.history[i];
+                if (!sess.exercises) { continue; }
+                var j;
+                for (j = 0; j < sess.exercises.length; j++) {
+                    var ex = sess.exercises[j];
+                    if (String(ex.name || '').toLowerCase().trim() === target && ex.sets && ex.sets.length > 0) {
+                        var bestW = 0;
+                        var bestR = 0;
+                        var k;
+                        for (k = 0; k < ex.sets.length; k++) {
+                            var sw = Number(ex.sets[k].weight) || 0;
+                            var sr = Number(ex.sets[k].reps) || 0;
+                            if (sw > bestW || (sw === bestW && sr > bestR)) {
+                                bestW = sw;
+                                bestR = sr;
+                            }
+                        }
+                        return String(bestW) + ' kg x ' + String(bestR);
+                    }
+                }
+            }
+            return '';
+        }
+
+        function switchTab(tab) {
+            currentTab = tab;
+            var btns = document.querySelectorAll('.nav-btn');
+            var i;
+            for (i = 0; i < btns.length; i++) {
+                var isAct = btns[i].getAttribute('data-tab') === tab;
+                btns[i].classList.toggle('text-electric', isAct);
+                btns[i].classList.toggle('text-gray-500', !isAct);
+            }
+            render();
+            if (tab === 'coordinar' && coordSubTab === 'chat') {
+                scrollChatToBottom();
+            }
+        }
+
+        function render() {
+            var container = document.getElementById('app-content');
+            if (!container) { return; }
+            if (currentTab === 'entreno') {
+                container.innerHTML = renderEntrenoTab();
+            } else if (currentTab === 'progreso') {
+                container.innerHTML = renderProgresoTab();
+                setTimeout(function () {
+                    if (progressSubTab === 'ejercicios') { renderExerciseChart(); }
+                    if (progressSubTab === 'peso') { renderWeightChart(); }
+                }, 40);
+            } else if (currentTab === 'amigos') {
+                container.innerHTML = renderAmigosTab();
+            } else if (currentTab === 'coordinar') {
+                container.innerHTML = renderCoordinarTab();
+            } else if (currentTab === 'perfil') {
+                container.innerHTML = renderPerfilTab();
+            }
+        }
+
+        function renderEntrenoTab() {
+            if (appState.routines.length === 0) {
+                return '<div class="bg-cardDark border border-borderDark rounded-2xl p-6 text-center mt-4">' +
+                    '<div class="w-14 h-14 rounded-2xl bg-electric/10 text-electric mx-auto flex items-center justify-center text-2xl mb-3"><i class="fa-solid fa-dumbbell"></i></div>' +
+                    '<h2 class="text-base font-bold text-white">No tienes rutinas aún</h2>' +
+                    '<p class="text-xs text-gray-400 mt-1 mb-5">Crea tu primera rutina personalizada o carga las plantillas base.</p>' +
+                    '<div class="space-y-2.5">' +
+                    '<button onclick="openNewRoutineModal()" class="w-full py-3 rounded-xl bg-electric text-obsidian font-bold text-sm">+ Crear mi primera rutina</button>' +
+                    '<button onclick="loadTemplateRoutines()" class="w-full py-3 rounded-xl bg-obsidian border border-borderDark hover:border-electric text-gray-200 font-semibold text-xs">Cargar plantillas Empuje / Tirón / Pierna</button>' +
+                    '</div></div>';
+            }
+
+            var active = getActiveRoutine();
+            var totalSets = 0;
+            var completedSets = 0;
+            var i;
+            var j;
+            for (i = 0; i < active.exercises.length; i++) {
+                totalSets += active.exercises[i].sets.length;
+                for (j = 0; j < active.exercises[i].sets.length; j++) {
+                    if (active.exercises[i].sets[j].done) { completedSets++; }
+                }
+            }
+            var progressPct = totalSets > 0 ? Math.round((completedSets / totalSets) * 100) : 0;
+
+            var pillsHtml = '';
+            for (i = 0; i < appState.routines.length; i++) {
+                var r = appState.routines[i];
+                var isAct = r.id === active.id;
+                pillsHtml += '<button onclick="selectRoutine(\'' + r.id + '\')" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold border transition ' +
+                    (isAct ? 'bg-electric/15 border-electric text-electric' : 'bg-cardDark border-borderDark text-gray-400') + '">' +
+                    escapeHtml(r.shortName || r.name) + '</button>';
+            }
+
+            var energyOptions = ['Alta', 'Normal', 'Baja'];
+            var energyHtml = '';
+            for (i = 0; i < energyOptions.length; i++) {
+                var en = energyOptions[i];
+                var enAct = appState.currentEnergy === en;
+                energyHtml += '<button onclick="setEnergy(\'' + en + '\')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ' +
+                    (enAct ? 'bg-electric/20 border-electric text-electric' : 'bg-obsidian border-borderDark text-gray-400') + '">' + en + '</button>';
+            }
+
+            var exHtml = '';
+            for (i = 0; i < active.exercises.length; i++) {
+                var ex = active.exercises[i];
+                var lastRec = getLastRecordForExercise(ex.name);
+                var setsRows = '';
+                for (j = 0; j < ex.sets.length; j++) {
+                    var s = ex.sets[j];
+                    setsRows += '<div class="grid grid-cols-12 gap-1.5 items-center bg-obsidian/70 border border-borderDark/60 rounded-xl px-2 py-1.5 ' + (s.done ? 'opacity-70' : '') + '">' +
+                        '<div class="col-span-2 flex items-center gap-1">' +
+                        '<button onclick="deleteSet(\'' + ex.id + '\',' + j + ')" class="text-gray-600 hover:text-red-400 text-[11px] px-1" title="Eliminar serie"><i class="fa-solid fa-xmark"></i></button>' +
+                        '<span class="text-xs font-bold text-gray-400">' + String(j + 1) + '</span></div>' +
+                        '<div class="col-span-4"><input type="number" step="0.5" value="' + escapeHtml(s.weight) + '" onchange="updateSet(\'' + ex.id + '\',' + j + ',\'weight\',this.value)" class="w-full bg-cardDark border border-borderDark rounded-lg py-1 text-center text-xs font-semibold text-white focus:outline-none focus:border-electric"></div>' +
+                        '<div class="col-span-4"><input type="number" value="' + escapeHtml(s.reps) + '" onchange="updateSet(\'' + ex.id + '\',' + j + ',\'reps\',this.value)" class="w-full bg-cardDark border border-borderDark rounded-lg py-1 text-center text-xs font-semibold text-white focus:outline-none focus:border-electric"></div>' +
+                        '<div class="col-span-2 flex justify-end"><button onclick="toggleSetDone(\'' + ex.id + '\',' + j + ')" class="check-btn ' + (s.done ? 'checked' : '') + ' w-7 h-7 rounded-lg border border-gray-600 flex items-center justify-center"><i class="fa-solid fa-check text-xs ' + (s.done ? 'opacity-100' : 'opacity-0') + '"></i></button></div>' +
+                        '</div>';
+                }
+
+                exHtml += '<div class="bg-cardDark border border-borderDark rounded-2xl p-4">' +
+                    '<div class="flex items-start justify-between gap-2 mb-2.5">' +
+                    '<div class="min-w-0">' +
+                    '<h4 class="text-sm font-bold text-white truncate">' + escapeHtml(ex.name) + '</h4>' +
+                    (lastRec ? '<p class="text-[10px] text-emeraldAccent mt-0.5"><i class="fa-solid fa-clock-rotate-left mr-1"></i>Última vez: ' + escapeHtml(lastRec) + '</p>' : '') +
+                    '</div>' +
+                    '<div class="flex items-center gap-1.5 shrink-0">' +
+                    '<button onclick="openNoteModal(\'' + ex.id + '\')" class="text-[11px] px-2 py-1 rounded-lg border border-borderDark text-gray-300 hover:border-electric"><i class="fa-regular fa-note-sticky"></i></button>' +
+                    '<button onclick="addSet(\'' + ex.id + '\')" class="text-[11px] font-semibold text-electric bg-electric/10 px-2.5 py-1 rounded-lg">+ Serie</button>' +
+                    '<button onclick="deleteExercise(\'' + ex.id + '\')" class="text-[11px] text-gray-500 hover:text-red-400 px-2 py-1 rounded-lg border border-borderDark" title="Eliminar ejercicio"><i class="fa-regular fa-trash-can"></i></button>' +
+                    '</div></div>' +
+                    (ex.note ? '<p class="text-[11px] text-gray-400 bg-obsidian rounded-lg px-2.5 py-1.5 mb-2 border border-borderDark/60"><i class="fa-solid fa-pen-to-square text-electric mr-1"></i>' + escapeHtml(ex.note) + '</p>' : '') +
+                    '<div class="grid grid-cols-12 gap-1.5 text-[10px] font-semibold text-gray-500 uppercase px-1 mb-1">' +
+                    '<div class="col-span-2">Serie</div><div class="col-span-4 text-center">Peso (kg)</div><div class="col-span-4 text-center">Reps</div><div class="col-span-2 text-right">Hecho</div></div>' +
+                    '<div class="space-y-2">' + setsRows + '</div></div>';
+            }
+
+            return '<div class="mb-4">' +
+                '<div class="flex items-center justify-between mb-2">' +
+                '<h2 class="text-xs font-semibold uppercase tracking-wider text-gray-400">Mis Rutinas</h2>' +
+                '<button onclick="openNewRoutineModal()" class="text-xs font-semibold text-electric">+ Nueva</button>' +
+                '</div>' +
+                '<div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">' + pillsHtml + '</div></div>' +
+                '<div class="bg-cardDark border border-borderDark rounded-2xl p-4 mb-4">' +
+                '<div class="flex items-start justify-between gap-2">' +
+                '<div class="min-w-0">' +
+                '<span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ' + (appState.profile.is_training ? 'bg-emeraldAccent/20 text-emeraldAccent' : 'bg-gray-800 text-gray-300') + '">' +
+                '<span class="w-1.5 h-1.5 rounded-full ' + (appState.profile.is_training ? 'bg-emeraldAccent animate-pulse' : 'bg-gray-400') + '"></span>' +
+                (appState.profile.is_training ? 'En vivo para amigos' : 'Preparada') + '</span>' +
+                '<h3 class="text-base font-bold text-white mt-2 truncate">' + escapeHtml(active.name) + '</h3>' +
+                '<p class="text-[11px] text-gray-400 mt-0.5">' + String(completedSets) + ' de ' + String(totalSets) + ' series (' + String(progressPct) + '%)</p>' +
+                '</div>' +
+                '<div class="flex items-center gap-1.5 shrink-0">' +
+                '<button onclick="deleteActiveRoutine()" class="p-2 rounded-xl bg-obsidian border border-borderDark text-gray-500 hover:text-red-400" title="Eliminar rutina"><i class="fa-regular fa-trash-can text-xs"></i></button>' +
+                '<button onclick="openNotifyModal()" class="px-2.5 py-2 rounded-xl bg-obsidian border border-borderDark hover:border-electric text-electric text-xs font-semibold"><i class="fa-solid fa-paper-plane"></i></button>' +
+                '</div></div>' +
+                '<div class="w-full h-1.5 bg-obsidian rounded-full mt-3 overflow-hidden"><div class="h-full bg-gradient-to-r from-electric to-emeraldAccent transition-all" style="width:' + String(progressPct) + '%"></div></div>' +
+                '<div class="mt-3 pt-3 border-t border-borderDark/70 flex items-center justify-between gap-2">' +
+                '<button onclick="toggleLiveTraining()" class="flex-1 py-2 rounded-xl text-xs font-bold transition ' + (appState.profile.is_training ? 'bg-emeraldAccent text-obsidian' : 'bg-gray-800 text-white hover:bg-gray-700') + '">' +
+                (appState.profile.is_training ? '● Estoy entrenando ahora' : 'Marcar: Entrenando ahora') + '</button>' +
+                '</div>' +
+                '<div class="mt-3 flex items-center justify-between flex-wrap gap-2">' +
+                '<div class="flex items-center gap-1.5"><span class="text-[10px] text-gray-500 font-semibold">Energía:</span>' + energyHtml + '</div>' +
+                '<button onclick="togglePostMatch()" class="px-2 py-1 rounded-lg text-[10px] font-semibold border ' + (appState.postMatchTag ? 'bg-amber-500/20 border-amber-500 text-amber-300' : 'bg-obsidian border-borderDark text-gray-500') + '">Post-partido</button>' +
+                '</div></div>' +
+                '<div class="space-y-3 mb-4">' + exHtml + '</div>' +
+                '<button onclick="openAddExerciseModal()" class="w-full py-3 rounded-2xl border border-dashed border-gray-700 hover:border-electric text-gray-300 hover:text-electric font-semibold text-xs mb-3 flex items-center justify-center gap-2"><i class="fa-solid fa-plus-circle"></i> Añadir ejercicio</button>' +
+                '<button onclick="finishAndSaveWorkout()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-electric to-emeraldAccent text-obsidian font-extrabold text-sm shadow-lg shadow-electric/15"><i class="fa-solid fa-floppy-disk mr-1.5"></i> Finalizar y Guardar Entreno</button>';
+        }
+
+        function renderProgresoTab() {
+            var tabs = '<div class="grid grid-cols-3 gap-1 bg-cardDark border border-borderDark p-1 rounded-2xl mb-4">' +
+                '<button onclick="setProgressSubTab(\'ejercicios\')" class="py-2 rounded-xl text-xs font-bold ' + (progressSubTab === 'ejercicios' ? 'bg-electric text-obsidian' : 'text-gray-400') + '">Ejercicios</button>' +
+                '<button onclick="setProgressSubTab(\'peso\')" class="py-2 rounded-xl text-xs font-bold ' + (progressSubTab === 'peso' ? 'bg-electric text-obsidian' : 'text-gray-400') + '">Peso</button>' +
+                '<button onclick="setProgressSubTab(\'calendario\')" class="py-2 rounded-xl text-xs font-bold ' + (progressSubTab === 'calendario' ? 'bg-electric text-obsidian' : 'text-gray-400') + '">Calendario</button>' +
+                '</div>';
+
+            if (progressSubTab === 'ejercicios') { return tabs + renderProgresoEjercicios(); }
+            if (progressSubTab === 'peso') { return tabs + renderProgresoPeso(); }
+            return tabs + renderProgresoCalendario();
+        }
+
+        function getLoggedExerciseNames() {
+            var map = {};
+            var list = [];
+            var i;
+            var j;
+            for (i = 0; i < appState.history.length; i++) {
+                var exs = appState.history[i].exercises || [];
+                for (j = 0; j < exs.length; j++) {
+                    var n = exs[j].name;
+                    if (n && !map[n]) {
+                        map[n] = true;
+                        list.push(n);
+                    }
+                }
+            }
+            return list;
+        }
+
+        function renderProgresoEjercicios() {
+            var exNames = getLoggedExerciseNames();
+            if (exNames.length > 0 && (!selectedExerciseForChart || exNames.indexOf(selectedExerciseForChart) === -1)) {
+                selectedExerciseForChart = exNames[0];
+            }
+
+            var chartSection = '';
+            if (exNames.length === 0) {
+                chartSection = '<div class="bg-cardDark border border-borderDark rounded-2xl p-6 text-center mb-4">' +
+                    '<i class="fa-solid fa-chart-line text-gray-600 text-2xl mb-2"></i>' +
+                    '<p class="text-xs text-gray-400">Guarda tu primer entreno en la pestaña <strong>Entreno</strong> para ver tus gráficas, PR y 1RM estimado.</p></div>';
+            } else {
+                var options = '';
+                var i;
+                for (i = 0; i < exNames.length; i++) {
+                    options += '<option value="' + escapeHtml(exNames[i]) + '" ' + (exNames[i] === selectedExerciseForChart ? 'selected' : '') + '>' + escapeHtml(exNames[i]) + '</option>';
+                }
+                var prW = 0;
+                var pr1rm = 0;
+                for (i = 0; i < appState.history.length; i++) {
+                    var exs = appState.history[i].exercises || [];
+                    var j;
+                    for (j = 0; j < exs.length; j++) {
+                        if (exs[j].name === selectedExerciseForChart) {
+                            var k;
+                            for (k = 0; k < exs[j].sets.length; k++) {
+                                var w = Number(exs[j].sets[k].weight) || 0;
+                                var r = Number(exs[j].sets[k].reps) || 0;
+                                if (w > prW) { prW = w; }
+                                var est = w * (1 + r / 30);
+                                if (est > pr1rm) { pr1rm = est; }
+                            }
+                        }
+                    }
+                }
+                chartSection = '<div class="bg-cardDark border border-borderDark rounded-2xl p-4 mb-4">' +
+                    '<select onchange="changeChartExercise(this.value)" class="w-full bg-obsidian border border-borderDark rounded-xl px-3 py-2 text-xs font-semibold text-white mb-3 focus:outline-none focus:border-electric">' + options + '</select>' +
+                    '<div class="grid grid-cols-2 gap-2 mb-3">' +
+                    '<div class="bg-obsidian border border-borderDark rounded-xl p-2.5 text-center"><p class="text-[10px] text-gray-500 uppercase">PR Peso Máx</p><p class="text-base font-extrabold text-electric">' + String(prW) + ' kg</p></div>' +
+                    '<div class="bg-obsidian border border-borderDark rounded-xl p-2.5 text-center"><p class="text-[10px] text-gray-500 uppercase">1RM Estimado</p><p class="text-base font-extrabold text-emeraldAccent">' + String(Math.round(pr1rm)) + ' kg</p></div>' +
+                    '</div>' +
+                    '<div class="grid grid-cols-2 gap-2 mb-3">' +
+                    '<button onclick="setChartMode(\'weight\')" class="py-1.5 rounded-lg text-[11px] font-bold ' + (chartMode === 'weight' ? 'bg-electric/20 text-electric border border-electric' : 'bg-obsidian text-gray-400 border border-borderDark') + '">Peso Máx (kg)</button>' +
+                    '<button onclick="setChartMode(\'volume\')" class="py-1.5 rounded-lg text-[11px] font-bold ' + (chartMode === 'volume' ? 'bg-emeraldAccent/20 text-emeraldAccent border border-emeraldAccent' : 'bg-obsidian text-gray-400 border border-borderDark') + '">Volumen Total</button>' +
+                    '</div>' +
+                    '<div class="h-44"><canvas id="exercise-chart"></canvas></div></div>';
+            }
+
+            var histHtml = '';
+            var h;
+            for (h = 0; h < appState.history.length; h++) {
+                var item = appState.history[h];
+                histHtml += '<div class="bg-cardDark border border-borderDark rounded-2xl p-3.5">' +
+                    '<div class="flex items-start justify-between gap-2">' +
+                    '<div><p class="text-xs font-bold text-white">' + escapeHtml(item.routineName) + '</p>' +
+                    '<p class="text-[10px] text-gray-400 mt-0.5">' + escapeHtml(item.date) + ' · Volumen: ' + String(item.totalVolume || 0) + ' kg · Energía: ' + escapeHtml(item.energy || 'Normal') + '</p></div>' +
+                    '<button onclick="deleteHistorySession(\'' + item.id + '\')" class="text-gray-500 hover:text-red-400 p-1"><i class="fa-regular fa-trash-can text-xs"></i></button>' +
+                    '</div></div>';
+            }
+
+            return chartSection +
+                '<h3 class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2">Historial (' + String(appState.history.length) + ')</h3>' +
+                '<div class="space-y-2">' + (histHtml || '<p class="text-xs text-gray-500 text-center py-4">Sin sesiones guardadas todavía.</p>') + '</div>';
+        }
+
+        function renderExerciseChart() {
+            var canvas = document.getElementById('exercise-chart');
+            if (!canvas || !window.Chart || !selectedExerciseForChart) { return; }
+            if (exerciseChartInstance) { exerciseChartInstance.destroy(); }
+            var labels = [];
+            var data = [];
+            var i;
+            for (i = appState.history.length - 1; i >= 0; i--) {
+                var sess = appState.history[i];
+                var exs = sess.exercises || [];
+                var j;
+                for (j = 0; j < exs.length; j++) {
+                    if (exs[j].name === selectedExerciseForChart) {
+                        var maxW = 0;
+                        var vol = 0;
+                        var k;
+                        for (k = 0; k < exs[j].sets.length; k++) {
+                            var w = Number(exs[j].sets[k].weight) || 0;
+                            var r = Number(exs[j].sets[k].reps) || 0;
+                            if (w > maxW) { maxW = w; }
+                            vol += w * r;
+                        }
+                        labels.push(sess.date);
+                        data.push(chartMode === 'weight' ? maxW : vol);
+                    }
+                }
+            }
+            exerciseChartInstance = new Chart(canvas.getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: chartMode === 'weight' ? 'Peso Máx (kg)' : 'Volumen (kg)',
+                        data: data,
+                        borderColor: chartMode === 'weight' ? '#06b6d4' : '#10b981',
+                        backgroundColor: 'rgba(6,182,212,0.12)',
+                        tension: 0.3,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { ticks: { color: '#9ca3af', font: { size: 10 } }, grid: { color: '#1f2937' } },
+                        y: { ticks: { color: '#9ca3af', font: { size: 10 } }, grid: { color: '#1f2937' } }
+                    }
+                }
+            });
+        }
+
+        function renderProgresoPeso() {
+            var logs = appState.weightLogs;
+            var actual = logs.length > 0 ? logs[0].weight : null;
+            var diff = logs.length > 1 ? (logs[0].weight - logs[logs.length - 1].weight) : 0;
+            var diffText = logs.length > 1 ? ((diff > 0 ? '+' : '') + diff.toFixed(1) + ' kg') : '-';
+
+            var listHtml = '';
+            var i;
+            for (i = 0; i < logs.length; i++) {
+                listHtml += '<div class="bg-cardDark border border-borderDark rounded-xl px-3.5 py-2.5 flex items-center justify-between">' +
+                    '<div><p class="text-sm font-bold text-white">' + String(logs[i].weight) + ' kg</p>' +
+                    '<p class="text-[10px] text-gray-400">' + escapeHtml(logs[i].date) + (logs[i].note ? ' · ' + escapeHtml(logs[i].note) : '') + '</p></div>' +
+                    '<button onclick="deleteWeightLog(\'' + logs[i].id + '\')" class="text-gray-500 hover:text-red-400 p-1"><i class="fa-regular fa-trash-can text-xs"></i></button></div>';
+            }
+
+            return '<div class="bg-cardDark border border-borderDark rounded-2xl p-4 mb-4">' +
+                '<div class="grid grid-cols-2 gap-2 mb-3">' +
+                '<input id="weight-input" type="number" step="0.1" placeholder="Peso (kg)" class="bg-obsidian border border-borderDark rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-electric">' +
+                '<input id="weight-note" type="text" placeholder="Nota opcional" class="bg-obsidian border border-borderDark rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-electric">' +
+                '</div>' +
+                '<button onclick="addWeightLog()" class="w-full py-2.5 rounded-xl bg-electric text-obsidian font-bold text-xs">Registrar pesaje</button></div>' +
+                '<div class="grid grid-cols-2 gap-2 mb-4">' +
+                '<div class="bg-cardDark border border-borderDark rounded-2xl p-3 text-center"><p class="text-[10px] text-gray-500 uppercase">Actual</p><p class="text-lg font-extrabold text-white">' + (actual !== null ? String(actual) + ' kg' : '-') + '</p></div>' +
+                '<div class="bg-cardDark border border-borderDark rounded-2xl p-3 text-center"><p class="text-[10px] text-gray-500 uppercase">Diferencia</p><p class="text-lg font-extrabold ' + (diff <= 0 ? 'text-emeraldAccent' : 'text-amber-400') + '">' + diffText + '</p></div></div>' +
+                (logs.length > 0 ? '<div class="bg-cardDark border border-borderDark rounded-2xl p-4 mb-4 h-44"><canvas id="weight-chart"></canvas></div>' : '') +
+                '<div class="space-y-2">' + (listHtml || '<p class="text-xs text-gray-500 text-center py-4">Sin pesajes registrados todavía.</p>') + '</div>';
+        }
+
+        function renderWeightChart() {
+            var canvas = document.getElementById('weight-chart');
+            if (!canvas || !window.Chart || appState.weightLogs.length === 0) { return; }
+            if (weightChartInstance) { weightChartInstance.destroy(); }
+            var labels = [];
+            var data = [];
+            var i;
+            for (i = appState.weightLogs.length - 1; i >= 0; i--) {
+                labels.push(appState.weightLogs[i].date);
+                data.push(appState.weightLogs[i].weight);
+            }
+            weightChartInstance = new Chart(canvas.getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Peso (kg)',
+                        data: data,
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16,185,129,0.12)',
+                        tension: 0.3,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { ticks: { color: '#9ca3af', font: { size: 10 } }, grid: { color: '#1f2937' } },
+                        y: { ticks: { color: '#9ca3af', font: { size: 10 } }, grid: { color: '#1f2937' } }
+                    }
+                }
+            });
+        }
+
+        function renderProgresoCalendario() {
+            var months = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+            var firstDay = new Date(calYear, calMonth, 1).getDay();
+            var offset = (firstDay === 0) ? 6 : firstDay - 1;
+            var daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+
+            var trainedMap = {};
+            var trainedCount = 0;
+            var i;
+            for (i = 0; i < appState.history.length; i++) {
+                var d = appState.history[i].isoDate || appState.history[i].date;
+                if (d) {
+                    if (!trainedMap[d]) { trainedMap[d] = []; }
+                    trainedMap[d].push(appState.history[i]);
+                }
+            }
+
+            var gridHtml = '';
+            for (i = 0; i < offset; i++) {
+                gridHtml += '<div></div>';
+            }
+            for (i = 1; i <= daysInMonth; i++) {
+                var mStr = String(calMonth + 1).padStart(2, '0');
+                var dStr = String(i).padStart(2, '0');
+                var iso = String(calYear) + '-' + mStr + '-' + dStr;
+                var hasW = !!trainedMap[iso];
+                if (hasW) { trainedCount++; }
+                var isSel = selectedCalDate === iso;
+                gridHtml += '<button onclick="selectCalDay(\'' + iso + '\')" class="h-9 rounded-xl text-xs font-bold border transition ' +
+                    (hasW ? 'bg-emeraldAccent/20 border-emeraldAccent text-emeraldAccent' : 'bg-obsidian border-borderDark/60 text-gray-400') +
+                    (isSel ? ' ring-2 ring-electric' : '') + '">' + String(i) + '</button>';
+            }
+
+            var detailHtml = '';
+            if (selectedCalDate && trainedMap[selectedCalDate]) {
+                var list = trainedMap[selectedCalDate];
+                for (i = 0; i < list.length; i++) {
+                    detailHtml += '<div class="bg-obsidian border border-borderDark rounded-xl p-3 mt-3">' +
+                        '<p class="text-xs font-bold text-white">' + escapeHtml(list[i].routineName) + '</p>' +
+                        '<p class="text-[11px] text-gray-400">Energía: ' + escapeHtml(list[i].energy || 'Normal') + ' · Volumen: ' + String(list[i].totalVolume || 0) + ' kg</p></div>';
+                }
+            }
+
+            return '<div class="bg-cardDark border border-borderDark rounded-2xl p-4">' +
+                '<div class="flex items-center justify-between mb-3">' +
+                '<button onclick="changeCalMonth(-1)" class="w-8 h-8 rounded-lg bg-obsidian border border-borderDark text-gray-300"><i class="fa-solid fa-chevron-left text-xs"></i></button>' +
+                '<div class="text-center"><h3 class="text-sm font-bold text-white">' + months[calMonth] + ' ' + String(calYear) + '</h3>' +
+                '<p class="text-[10px] text-emeraldAccent font-semibold">' + String(trainedCount) + ' día(s) entrenados</p></div>' +
+                '<button onclick="changeCalMonth(1)" class="w-8 h-8 rounded-lg bg-obsidian border border-borderDark text-gray-300"><i class="fa-solid fa-chevron-right text-xs"></i></button>' +
+                '</div>' +
+                '<div class="grid grid-cols-7 gap-1.5 text-center text-[10px] text-gray-500 font-semibold mb-2"><div>L</div><div>M</div><div>X</div><div>J</div><div>V</div><div>S</div><div>D</div></div>' +
+                '<div class="grid grid-cols-7 gap-1.5">' + gridHtml + '</div>' +
+                detailHtml + '</div>';
+        }
+
+        function renderAmigosTab() {
+            var listHtml = '';
+            var i;
+            for (i = 0; i < appState.friends.length; i++) {
+                var f = appState.friends[i];
+                var initial = (f.name || 'A').charAt(0).toUpperCase();
+                listHtml += '<div class="bg-cardDark border border-borderDark rounded-2xl p-4">' +
+                    '<div class="flex items-center justify-between gap-2">' +
+                    '<div class="flex items-center gap-3 min-w-0 cursor-pointer" onclick="openFriendDetail(\'' + escapeHtml(f.id) + '\')">' +
+                    '<div class="relative shrink-0">' +
+                    '<div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-cyan-500 to-emerald-500 flex items-center justify-center text-obsidian font-extrabold text-base">' + escapeHtml(initial) + '</div>' +
+                    '<span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-cardDark ' + (f.is_training ? 'bg-emeraldAccent animate-pulse' : 'bg-gray-500') + '"></span>' +
+                    '</div>' +
+                    '<div class="min-w-0">' +
+                    '<h4 class="text-sm font-bold text-white truncate">' + escapeHtml(f.name) + '</h4>' +
+                    '<p class="text-[11px] ' + (f.is_training ? 'text-emeraldAccent font-semibold' : 'text-gray-400') + '">' +
+                    (f.is_training ? '● Entrenando ahora' : 'Hora habitual: ' + escapeHtml(f.preferred_time || '18:30')) + '</p>' +
+                    '<p class="text-[10px] text-electric truncate mt-0.5">' + escapeHtml(f.active_routine_name || 'Sin rutina activa') + (f.energy ? ' · ' + escapeHtml(f.energy) : '') + '</p>' +
+                    '</div></div>' +
+                    '<div class="flex flex-col gap-1.5 shrink-0">' +
+                    '<button onclick="openFriendDetail(\'' + escapeHtml(f.id) + '\')" class="px-2.5 py-1 rounded-lg bg-obsidian border border-borderDark text-[10px] font-semibold text-gray-200">Ver</button>' +
+                    '<button onclick="inviteFriendToChat(\'' + escapeHtml(f.name) + '\')" class="px-2.5 py-1 rounded-lg bg-electric/15 border border-electric/40 text-[10px] font-bold text-electric">Invitar</button>' +
+                    '</div></div></div>';
+            }
+
+            return getSupabaseBannerHtml() +
+                '<div class="bg-cardDark border border-borderDark rounded-2xl p-4 mb-4">' +
+                '<p class="text-[11px] text-gray-400 font-semibold mb-1">Tu código de amigo</p>' +
+                '<div class="flex items-center justify-between gap-2 bg-obsidian border border-borderDark rounded-xl px-3.5 py-2.5 mb-3">' +
+                '<span class="font-mono font-extrabold text-base text-electric tracking-wider">' + escapeHtml(appState.profile.friend_code) + '</span>' +
+                '<button onclick="copyFriendCode()" class="text-xs font-bold bg-electric/15 text-electric px-3 py-1 rounded-lg">Copiar</button>' +
+                '</div>' +
+                '<div class="flex gap-2">' +
+                '<input id="add-friend-code" type="text" placeholder="Código (ej: GYM-A42)" class="flex-1 bg-obsidian border border-borderDark rounded-xl px-3 py-2 text-xs text-white uppercase focus:outline-none focus:border-electric">' +
+                '<button onclick="addFriendByCode()" class="px-4 py-2 rounded-xl bg-emeraldAccent text-obsidian font-bold text-xs">Añadir</button>' +
+                '</div></div>' +
+                '<h3 class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2">Actividad en vivo (' + String(appState.friends.length) + ')</h3>' +
+                '<div class="space-y-3">' + (listHtml || '<div class="bg-cardDark border border-borderDark rounded-2xl p-6 text-center"><i class="fa-solid fa-user-plus text-gray-600 text-2xl mb-2"></i><p class="text-xs text-gray-400">Comparte tu código o añade a tus amigos para ver qué rutina están haciendo en tiempo real.</p></div>') + '</div>';
+        }
+
+        function renderCoordinarTab() {
+            var switcher = '<div class="grid grid-cols-2 gap-1 bg-cardDark border border-borderDark p-1 rounded-2xl mb-4">' +
+                '<button onclick="setCoordSubTab(\'planes\')" class="py-2 rounded-xl text-xs font-bold ' + (coordSubTab === 'planes' ? 'bg-electric text-obsidian' : 'text-gray-400') + '">Planes</button>' +
+                '<button onclick="setCoordSubTab(\'chat\')" class="py-2 rounded-xl text-xs font-bold ' + (coordSubTab === 'chat' ? 'bg-electric text-obsidian' : 'text-gray-400') + '">Chat del Grupo</button>' +
+                '</div>';
+
+            if (coordSubTab === 'planes') {
+                var postsHtml = '';
+                var i;
+                for (i = 0; i < appState.coordPosts.length; i++) {
+                    var p = appState.coordPosts[i];
+                    var atts = Array.isArray(p.attendees) ? p.attendees : [];
+                    var joined = false;
+                    var j;
+                    for (j = 0; j < atts.length; j++) {
+                        if (atts[j].id === appState.profile.id) { joined = true; }
+                    }
+                    postsHtml += '<div class="bg-cardDark border border-borderDark rounded-2xl p-4">' +
+                        '<div class="flex items-start justify-between gap-2 mb-2">' +
+                        '<div><div class="flex items-center gap-2"><span class="text-xs font-bold text-white">' + escapeHtml(p.author_name) + '</span>' +
+                        '<span class="text-[10px] font-bold bg-electric/15 text-electric px-2 py-0.5 rounded-full">' + escapeHtml(p.time_slot) + '</span></div>' +
+                        '<h4 class="text-sm font-bold text-emeraldAccent mt-1">' + escapeHtml(p.routine_name) + '</h4></div>' +
+                        '<button onclick="toggleJoinCoordPost(\'' + escapeHtml(p.id) + '\')" class="px-3 py-1.5 rounded-xl text-xs font-bold ' + (joined ? 'bg-emeraldAccent/20 text-emeraldAccent border border-emeraldAccent/40' : 'bg-gray-800 text-white') + '">' + (joined ? 'Apuntado' : '+ Me apunto') + '</button></div>' +
+                        (p.note ? '<p class="text-xs text-gray-300 mb-2">' + escapeHtml(p.note) + '</p>' : '') +
+                        '<p class="text-[10px] text-gray-500">Van (' + String(atts.length) + '): ' + atts.map(function (a) { return escapeHtml(a.name); }).join(', ') + '</p></div>';
+                }
+                return getSupabaseBannerHtml() + switcher +
+                    '<div class="flex items-center justify-between mb-3"><h3 class="text-sm font-bold text-white">Planes de hoy</h3>' +
+                    '<button onclick="openNewPostModal()" class="bg-electric text-obsidian text-xs font-bold px-3 py-1.5 rounded-xl">+ Publicar</button></div>' +
+                    '<div class="space-y-3">' + (postsHtml || '<p class="text-xs text-gray-500 text-center py-6">Aún no hay planes publicados.</p>') + '</div>';
+            }
+
+            var chatHtml = '';
+            var c;
+            for (c = 0; c < appState.chatMessages.length; c++) {
+                var m = appState.chatMessages[c];
+                var isMine = m.author_id === appState.profile.id;
+                if (m.msg_type === 'workout_card' && m.payload) {
+                    chatHtml += '<div class="bg-cardDark border border-electric/40 rounded-2xl p-3.5 max-w-[92%] ' + (isMine ? 'ml-auto' : '') + '">' +
+                        '<p class="text-[10px] text-electric font-bold mb-1">' + escapeHtml(m.author_name) + ' · Plan ' + escapeHtml(m.payload.time || '') + '</p>' +
+                        '<p class="text-xs font-bold text-white mb-1">' + escapeHtml(m.payload.routineName || '') + '</p>' +
+                        (m.text ? '<p class="text-[11px] text-gray-300 mb-2">' + escapeHtml(m.text) + '</p>' : '') +
+                        '<button onclick="copyRoutineFromChat(' + c + ')" class="w-full py-1.5 rounded-lg bg-electric/15 border border-electric/40 text-electric text-[11px] font-bold">Copiar rutina</button></div>';
+                } else {
+                    chatHtml += '<div class="max-w-[82%] rounded-2xl px-3.5 py-2 ' + (isMine ? 'ml-auto bg-electric text-obsidian' : 'bg-cardDark border border-borderDark text-gray-100') + '">' +
+                        '<p class="text-[10px] font-bold ' + (isMine ? 'text-obsidian/70' : 'text-electric') + '">' + escapeHtml(m.author_name) + '</p>' +
+                        '<p class="text-xs leading-relaxed">' + escapeHtml(m.text) + '</p></div>';
+                }
+            }
+
+            return getSupabaseBannerHtml() + switcher +
+                '<div id="chat-scroll-box" class="bg-obsidian border border-borderDark rounded-2xl p-3 h-72 overflow-y-auto space-y-2.5 mb-3">' +
+                (chatHtml || '<p class="text-xs text-gray-500 text-center py-8">Sin mensajes todavía. Di hola al grupo.</p>') + '</div>' +
+                '<div class="flex gap-2">' +
+                '<input id="chat-input" type="text" placeholder="Escribe un mensaje..." onkeydown="if(event.key===\'Enter\'){sendChatMessage();}" class="flex-1 bg-cardDark border border-borderDark rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-electric">' +
+                '<button onclick="sendChatMessage()" class="px-4 py-2.5 rounded-xl bg-electric text-obsidian font-bold text-xs"><i class="fa-solid fa-paper-plane"></i></button>' +
+                '</div>';
+        }
+
+        function scrollChatToBottom() {
+            setTimeout(function () {
+                var box = document.getElementById('chat-scroll-box');
+                if (box) { box.scrollTop = box.scrollHeight; }
+            }, 60);
+        }
+
+        function renderPerfilTab() {
+            var badge = isSupabaseConnected
+                ? '<span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-emeraldAccent bg-emeraldAccent/15 px-3 py-1 rounded-full"><span class="w-2 h-2 rounded-full bg-emeraldAccent"></span>Conectado a Supabase</span>'
+                : '<span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-400 bg-amber-500/15 px-3 py-1 rounded-full"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Modo Local (sin claves)</span>';
+
+            return getSupabaseBannerHtml() +
+                '<div class="bg-cardDark border border-borderDark rounded-2xl p-5 mb-4 text-center">' +
+                '<div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-electric to-emeraldAccent mx-auto flex items-center justify-center text-obsidian text-2xl font-extrabold mb-3">' + escapeHtml((appState.profile.name || 'A').charAt(0).toUpperCase()) + '</div>' +
+                '<h2 class="text-lg font-bold text-white">' + escapeHtml(appState.profile.name || 'Sin nombre') + '</h2>' +
+                '<div class="mt-2">' + badge + '</div>' +
+                '<div class="mt-3 bg-obsidian border border-borderDark rounded-xl px-3 py-2 flex items-center justify-between">' +
+                '<span class="font-mono text-xs text-electric font-bold">' + escapeHtml(appState.profile.friend_code) + '</span>' +
+                '<button onclick="copyFriendCode()" class="text-[11px] font-semibold text-gray-300 hover:text-white">Copiar código</button>' +
+                '</div></div>' +
+                '<div class="bg-cardDark border border-borderDark rounded-2xl p-4 space-y-3 mb-4">' +
+                '<div><label class="block text-xs font-semibold text-gray-400 mb-1">Nombre</label>' +
+                '<input id="profile-name" type="text" value="' + escapeHtml(appState.profile.name) + '" class="w-full bg-obsidian border border-borderDark rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-electric"></div>' +
+                '<div><label class="block text-xs font-semibold text-gray-400 mb-1">Hora habitual</label>' +
+                '<input id="profile-time" type="time" value="' + escapeHtml(appState.profile.preferred_time || '18:30') + '" class="w-full bg-obsidian border border-borderDark rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-electric"></div>' +
+                '<button onclick="saveProfileChanges()" class="w-full py-2.5 rounded-xl bg-electric text-obsidian font-bold text-xs">Guardar y Sincronizar</button></div>' +
+                '<div class="bg-cardDark border border-borderDark rounded-2xl p-4 space-y-2">' +
+                '<p class="text-xs font-bold text-white mb-1">Datos privados</p>' +
+                '<div class="grid grid-cols-2 gap-2">' +
+                '<button onclick="exportDataJSON()" class="py-2.5 rounded-xl bg-obsidian border border-borderDark text-gray-200 text-xs font-semibold">Exportar JSON</button>' +
+                '<button onclick="exportDataCSV()" class="py-2.5 rounded-xl bg-obsidian border border-borderDark text-gray-200 text-xs font-semibold">Exportar CSV</button>' +
+                '</div>' +
+                '<button onclick="resetAllData()" class="w-full py-2.5 rounded-xl bg-red-500/15 border border-red-500/30 text-red-400 text-xs font-bold mt-2">Borrar todos mis datos locales</button>' +
+                '</div>';
+        }
+
+        function loadTemplateRoutines() {
+            appState.routines = JSON.parse(JSON.stringify(TEMPLATE_ROUTINES));
+            appState.activeRoutineId = appState.routines[0].id;
+            saveLocalState();
+            syncProfileToSupabase();
+            showToast('Plantillas cargadas');
+            render();
+        }
+
+        function selectRoutine(id) {
+            appState.activeRoutineId = id;
+            saveLocalState();
+            syncProfileToSupabase();
+            render();
+        }
+
+        function setEnergy(level) {
+            appState.currentEnergy = level;
+            syncProfileToSupabase();
+            render();
+        }
+
+        function togglePostMatch() {
+            appState.postMatchTag = !appState.postMatchTag;
+            syncProfileToSupabase();
+            render();
+        }
+
+        function toggleLiveTraining() {
+            appState.profile.is_training = !appState.profile.is_training;
+            syncProfileToSupabase();
+            showToast(appState.profile.is_training ? 'Estado en vivo activado' : 'Entreno finalizado');
+            render();
+        }
+
+        function updateSet(exId, setIdx, field, val) {
+            var r = getActiveRoutine();
+            if (!r) { return; }
+            var i;
+            for (i = 0; i < r.exercises.length; i++) {
+                if (r.exercises[i].id === exId && r.exercises[i].sets[setIdx]) {
+                    r.exercises[i].sets[setIdx][field] = Number(val) || 0;
+                    syncProfileToSupabase();
+                    return;
+                }
+            }
+        }
+
+        function toggleSetDone(exId, setIdx) {
+            var r = getActiveRoutine();
+            if (!r) { return; }
+            var i;
+            for (i = 0; i < r.exercises.length; i++) {
+                if (r.exercises[i].id === exId && r.exercises[i].sets[setIdx]) {
+                    r.exercises[i].sets[setIdx].done = !r.exercises[i].sets[setIdx].done;
+                    saveLocalState();
+                    render();
+                    return;
+                }
+            }
+        }
+
+        function addSet(exId) {
+            var r = getActiveRoutine();
+            if (!r) { return; }
+            var i;
+            for (i = 0; i < r.exercises.length; i++) {
+                if (r.exercises[i].id === exId) {
+                    var sets = r.exercises[i].sets;
+                    var last = sets.length > 0 ? sets[sets.length - 1] : { weight: 20, reps: 10 };
+                    sets.push({ weight: last.weight, reps: last.reps, done: false });
+                    syncProfileToSupabase();
+                    render();
+                    return;
+                }
+            }
+        }
+
+        function deleteSet(exId, setIdx) {
+            var r = getActiveRoutine();
+            if (!r) { return; }
+            var i;
+            for (i = 0; i < r.exercises.length; i++) {
+                if (r.exercises[i].id === exId) {
+                    r.exercises[i].sets.splice(setIdx, 1);
+                    syncProfileToSupabase();
+                    render();
+                    return;
+                }
+            }
+        }
+
+        function deleteExercise(exId) {
+            var r = getActiveRoutine();
+            if (!r) { return; }
+            r.exercises = r.exercises.filter(function (e) { return e.id !== exId; });
+            syncProfileToSupabase();
+            showToast('Ejercicio eliminado');
+            render();
+        }
+
+        function deleteActiveRoutine() {
+            var r = getActiveRoutine();
+            if (!r) { return; }
+            appState.routines = appState.routines.filter(function (item) { return item.id !== r.id; });
+            appState.activeRoutineId = appState.routines.length > 0 ? appState.routines[0].id : '';
+            syncProfileToSupabase();
+            showToast('Rutina eliminada');
+            render();
+        }
+
+        function openNewRoutineModal() {
+            openCustomModal('<div class="flex justify-between items-center mb-3"><h3 class="text-base font-bold text-white">Nueva Rutina</h3><button onclick="closeCustomModal()" class="text-gray-400"><i class="fa-solid fa-xmark"></i></button></div>' +
+                '<input id="new-routine-name" type="text" placeholder="Ej: Torso Fuerza" class="w-full bg-obsidian border border-borderDark rounded-xl px-3.5 py-2.5 text-sm text-white mb-4 focus:outline-none focus:border-electric">' +
+                '<button onclick="createNewRoutine()" class="w-full py-3 rounded-xl bg-electric text-obsidian font-bold text-sm">Crear</button>');
+        }
+
+        function createNewRoutine() {
+            var el = document.getElementById('new-routine-name');
+            var name = el ? el.value.trim() : '';
+            if (!name) { return; }
+            var id = 'r-' + Date.now();
+            appState.routines.push({ id: id, name: name, shortName: name.split(' ')[0], exercises: [] });
+            appState.activeRoutineId = id;
+            syncProfileToSupabase();
+            closeCustomModal();
+            showToast('Rutina creada');
+            render();
+        }
+
+        function openAddExerciseModal() {
+            openCustomModal('<div class="flex justify-between items-center mb-3"><h3 class="text-base font-bold text-white">Añadir Ejercicio</h3><button onclick="closeCustomModal()" class="text-gray-400"><i class="fa-solid fa-xmark"></i></button></div>' +
+                '<input id="new-ex-name" type="text" placeholder="Ej: Press Inclinado" class="w-full bg-obsidian border border-borderDark rounded-xl px-3.5 py-2.5 text-sm text-white mb-4 focus:outline-none focus:border-electric">' +
+                '<button onclick="createNewExercise()" class="w-full py-3 rounded-xl bg-electric text-obsidian font-bold text-sm">Añadir</button>');
+        }
+
+        function createNewExercise() {
+            var el = document.getElementById('new-ex-name');
+            var name = el ? el.value.trim() : '';
+            var r = getActiveRoutine();
+            if (!name || !r) { return; }
+            r.exercises.push({ id: 'ex-' + Date.now(), name: name, note: '', sets: [{ weight: 20, reps: 10, done: false }, { weight: 20, reps: 10, done: false }] });
+            syncProfileToSupabase();
+            closeCustomModal();
+            showToast('Ejercicio añadido');
+            render();
+        }
+
+        function openNoteModal(exId) {
+            var r = getActiveRoutine();
+            if (!r) { return; }
+            var ex = r.exercises.find(function (e) { return e.id === exId; });
+            if (!ex) { return; }
+            openCustomModal('<div class="flex justify-between items-center mb-3"><h3 class="text-sm font-bold text-white">Nota: ' + escapeHtml(ex.name) + '</h3><button onclick="closeCustomModal()" class="text-gray-400"><i class="fa-solid fa-xmark"></i></button></div>' +
+                '<textarea id="ex-note-input" rows="3" placeholder="Ajuste de asiento, agarre, sensaciones..." class="w-full bg-obsidian border border-borderDark rounded-xl px-3 py-2 text-xs text-white mb-4 focus:outline-none focus:border-electric">' + escapeHtml(ex.note || '') + '</textarea>' +
+                '<button onclick="saveExerciseNote(\'' + exId + '\')" class="w-full py-2.5 rounded-xl bg-electric text-obsidian font-bold text-xs">Guardar nota</button>');
+        }
+
+        function saveExerciseNote(exId) {
+            var r = getActiveRoutine();
+            if (!r) { return; }
+            var el = document.getElementById('ex-note-input');
+            var val = el ? el.value.trim() : '';
+            var ex = r.exercises.find(function (e) { return e.id === exId; });
+            if (ex) {
+                ex.note = val;
+                saveLocalState();
+                closeCustomModal();
+                showToast('Nota guardada');
+                render();
+            }
+        }
+
+        function finishAndSaveWorkout() {
+            var r = getActiveRoutine();
+            if (!r) { return; }
+            var loggedEx = [];
+            var totalVol = 0;
+            var i;
+            var j;
+            for (i = 0; i < r.exercises.length; i++) {
+                var doneSets = [];
+                for (j = 0; j < r.exercises[i].sets.length; j++) {
+                    var s = r.exercises[i].sets[j];
+                    if (s.done) {
+                        var w = Number(s.weight) || 0;
+                        var rep = Number(s.reps) || 0;
+                        doneSets.push({ weight: w, reps: rep });
+                        totalVol += w * rep;
+                    }
+                }
+                if (doneSets.length > 0) {
+                    loggedEx.push({ name: r.exercises[i].name, sets: doneSets });
+                }
+            }
+            if (loggedEx.length === 0) {
+                showToast('Marca al menos una serie hecha');
+                return;
+            }
+            var now = new Date();
+            var iso = String(now.getFullYear()) + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+            var disp = String(now.getDate()).padStart(2, '0') + '/' + String(now.getMonth() + 1).padStart(2, '0') + '/' + String(now.getFullYear());
+            appState.history.unshift({
+                id: 'sess-' + Date.now(),
+                date: disp,
+                isoDate: iso,
+                routineName: r.name,
+                energy: appState.currentEnergy + (appState.postMatchTag ? ' (Post-partido)' : ''),
+                totalVolume: Math.round(totalVol),
+                exercises: loggedEx
+            });
+            for (i = 0; i < r.exercises.length; i++) {
+                for (j = 0; j < r.exercises[i].sets.length; j++) {
+                    r.exercises[i].sets[j].done = false;
+                }
+            }
+            appState.profile.is_training = false;
+            saveLocalState();
+            syncProfileToSupabase();
+            showToast('Entreno guardado en Progreso');
+            switchTab('progreso');
+        }
+
+        function setProgressSubTab(t) { progressSubTab = t; render(); }
+        function changeChartExercise(n) { selectedExerciseForChart = n; render(); }
+        function setChartMode(m) { chartMode = m; render(); }
+        function deleteHistorySession(id) {
+            appState.history = appState.history.filter(function (h) { return h.id !== id; });
+            saveLocalState();
+            showToast('Sesión eliminada');
+            render();
+        }
+
+        function addWeightLog() {
+            var wEl = document.getElementById('weight-input');
+            var nEl = document.getElementById('weight-note');
+            var w = wEl ? parseFloat(wEl.value) : NaN;
+            if (isNaN(w) || w <= 0) { showToast('Introduce un peso válido'); return; }
+            var now = new Date();
+            var disp = String(now.getDate()).padStart(2, '0') + '/' + String(now.getMonth() + 1).padStart(2, '0');
+            appState.weightLogs.unshift({ id: 'w-' + Date.now(), weight: w, note: nEl ? nEl.value.trim() : '', date: disp });
+            saveLocalState();
+            showToast('Pesaje guardado');
+            render();
+        }
+
+        function deleteWeightLog(id) {
+            appState.weightLogs = appState.weightLogs.filter(function (l) { return l.id !== id; });
+            saveLocalState();
+            render();
+        }
+
+        function changeCalMonth(delta) {
+            calMonth += delta;
+            if (calMonth < 0) { calMonth = 11; calYear--; }
+            if (calMonth > 11) { calMonth = 0; calYear++; }
+            render();
+        }
+        function selectCalDay(iso) { selectedCalDate = iso; render(); }
+
+        function copyFriendCode() { copyText(appState.profile.friend_code, 'Código de amigo copiado'); }
+
+        function addFriendByCode() {
+            if (!isSupabaseConnected || !supabaseClient) {
+                showToast('Configura Supabase para añadir amigos');
+                return;
+            }
+            var el = document.getElementById('add-friend-code');
+            var code = el ? el.value.trim().toUpperCase() : '';
+            if (!code) { return; }
+            if (code === appState.profile.friend_code) { showToast('Ese es tu propio código'); return; }
+            supabaseClient.from('profiles').select('id,name').eq('friend_code', code).single().then(function (res) {
+                if (res.error || !res.data) {
+                    showToast('Código no encontrado');
+                    return;
+                }
+                var fid = res.data.id;
+                var rows = [
+                    { user_id: appState.profile.id, friend_id: fid },
+                    { user_id: fid, friend_id: appState.profile.id }
+                ];
+                supabaseClient.from('friendships').upsert(rows).then(function (fRes) {
+                    if (fRes.error) { showToast('No se pudo añadir'); return; }
+                    if (el) { el.value = ''; }
+                    showToast('¡' + res.data.name + ' añadido!');
+                    fetchFriendsFromSupabase();
+                });
+            });
+        }
+
+        function openFriendDetail(fid) {
+            var f = appState.friends.find(function (item) { return item.id === fid; });
+            if (!f) { return; }
+            var exs = Array.isArray(f.exercises_summary) ? f.exercises_summary : [];
+            var exHtml = '';
+            var i;
+            for (i = 0; i < exs.length; i++) {
+                exHtml += '<div class="bg-obsidian border border-borderDark rounded-xl px-3 py-2 flex justify-between items-center">' +
+                    '<span class="text-xs font-semibold text-white">' + escapeHtml(exs[i].name) + '</span>' +
+                    '<span class="text-[10px] font-bold text-emeraldAccent">' + escapeHtml(exs[i].setsText || '') + '</span></div>';
+            }
+            openCustomModal('<div class="flex justify-between items-start mb-3"><div><h3 class="text-base font-bold text-white">' + escapeHtml(f.name) + '</h3>' +
+                '<p class="text-xs text-electric">' + escapeHtml(f.active_routine_name || 'Sin rutina') + '</p></div>' +
+                '<button onclick="closeCustomModal()" class="text-gray-400"><i class="fa-solid fa-xmark"></i></button></div>' +
+                '<div class="space-y-2 mb-4">' + (exHtml || '<p class="text-xs text-gray-400">Sin ejercicios compartidos aún.</p>') + '</div>' +
+                (exs.length > 0 ? '<button onclick="copyFriendRoutine(\'' + escapeHtml(f.id) + '\')" class="w-full py-2.5 rounded-xl bg-electric text-obsidian font-bold text-xs mb-2">Copiar rutina a Mis Rutinas</button>' : '') +
+                '<button onclick="closeCustomModal()" class="w-full py-2 rounded-xl bg-gray-800 text-white text-xs font-semibold">Cerrar</button>');
+        }
+
+        function copyFriendRoutine(fid) {
+            var f = appState.friends.find(function (item) { return item.id === fid; });
+            if (!f || !Array.isArray(f.exercises_summary)) { return; }
+            var id = 'r-' + Date.now();
+            var newEx = f.exercises_summary.map(function (e, idx) {
+                return {
+                    id: 'ex-' + Date.now() + '-' + idx,
+                    name: e.name,
+                    note: '',
+                    sets: Array.isArray(e.sets) && e.sets.length > 0
+                        ? e.sets.map(function (s) { return { weight: Number(s.weight) || 0, reps: Number(s.reps) || 10, done: false }; })
+                        : [{ weight: 20, reps: 10, done: false }, { weight: 20, reps: 10, done: false }]
+                };
+            });
+            appState.routines.push({ id: id, name: (f.active_routine_name || 'Rutina de ' + f.name), shortName: (f.active_routine_name || f.name).split(' ')[0], exercises: newEx });
+            appState.activeRoutineId = id;
+            saveLocalState();
+            closeCustomModal();
+            showToast('Rutina copiada');
+            switchTab('entreno');
+        }
+
+        function inviteFriendToChat(name) {
+            var r = getActiveRoutine();
+            var text = '@' + name + ' ¿te vienes hoy a las ' + (appState.profile.preferred_time || '18:30') + (r ? ' a hacer ' + r.shortName : '') + '?';
+            currentTab = 'coordinar';
+            coordSubTab = 'chat';
+            render();
+            var input = document.getElementById('chat-input');
+            if (input) { input.value = text; }
+        }
+
+        function setCoordSubTab(t) {
+            coordSubTab = t;
+            render();
+            if (t === 'chat') { scrollChatToBottom(); }
+        }
+
+        function openNotifyModal() {
+            var r = getActiveRoutine();
+            if (!r) { return; }
+            openCustomModal('<div class="flex justify-between items-center mb-3"><h3 class="text-base font-bold text-white">Avisar al grupo</h3><button onclick="closeCustomModal()" class="text-gray-400"><i class="fa-solid fa-xmark"></i></button></div>' +
+                '<div class="space-y-3 mb-4">' +
+                '<div><label class="text-[11px] text-gray-400">Hora</label><input id="notify-time" type="time" value="' + escapeHtml(appState.profile.preferred_time || '18:30') + '" class="w-full bg-obsidian border border-borderDark rounded-xl px-3 py-2 text-sm text-white"></div>' +
+                '<div><label class="text-[11px] text-gray-400">Mensaje opcional</label><input id="notify-msg" type="text" placeholder="Ej: ¿Quién se apunta?" class="w-full bg-obsidian border border-borderDark rounded-xl px-3 py-2 text-sm text-white"></div></div>' +
+                '<div class="space-y-2">' +
+                '<button onclick="sendWorkoutCardToChat()" class="w-full py-3 rounded-xl bg-electric text-obsidian font-bold text-xs">Enviar al Chat del Grupo</button>' +
+                '<button onclick="shareWorkoutWhatsApp()" class="w-full py-3 rounded-xl bg-emeraldAccent/20 border border-emeraldAccent/40 text-emeraldAccent font-bold text-xs"><i class="fa-brands fa-whatsapp mr-1"></i> Compartir por WhatsApp</button>' +
+                '</div>');
+        }
+
+        function sendWorkoutCardToChat() {
+            var r = getActiveRoutine();
+            if (!r) { return; }
+            var timeEl = document.getElementById('notify-time');
+            var msgEl = document.getElementById('notify-msg');
+            var t = timeEl ? timeEl.value : '18:30';
+            var msgText = msgEl ? msgEl.value.trim() : '';
+            var msg = {
+                author_id: appState.profile.id,
+                author_name: appState.profile.name || 'Atleta',
+                msg_type: 'workout_card',
+                text: msgText,
+                payload: { time: t, routineName: r.name, exercises: buildExercisesSummary(r) }
+            };
+            if (isSupabaseConnected && supabaseClient) {
+                supabaseClient.from('chat_messages').insert(msg).then(function (res) {
+                    if (res.error) { showToast('Error al enviar'); return; }
+                    fetchChatMessagesFromSupabase();
+                });
+            } else {
+                msg.id = 'm-' + Date.now();
+                appState.chatMessages.push(msg);
+                saveLocalState();
+            }
+            closeCustomModal();
+            showToast('Rutina enviada al chat');
+            coordSubTab = 'chat';
+            switchTab('coordinar');
+        }
+
+        function shareWorkoutWhatsApp() {
+            var r = getActiveRoutine();
+            if (!r) { return; }
+            var timeEl = document.getElementById('notify-time');
+            var msgEl = document.getElementById('notify-msg');
+            var lines = ['Voy a entrenar hoy a las ' + (timeEl ? timeEl.value : '18:30') + ' — ' + r.name];
+            if (msgEl && msgEl.value.trim()) { lines.push(msgEl.value.trim()); }
+            var url = 'https://wa.me/?text=' + encodeURIComponent(lines.join('\n'));
+            window.open(url, '_blank');
+        }
+
+        function copyRoutineFromChat(idx) {
+            var m = appState.chatMessages[idx];
+            if (!m || !m.payload) { return; }
+            var exs = Array.isArray(m.payload.exercises) ? m.payload.exercises : [];
+            var id = 'r-' + Date.now();
+            appState.routines.push({
+                id: id,
+                name: m.payload.routineName || 'Rutina compartida',
+                shortName: (m.payload.routineName || 'Rutina').split(' ')[0],
+                exercises: exs.map(function (e, i) {
+                    return {
+                        id: 'ex-' + Date.now() + '-' + i,
+                        name: e.name,
+                        note: '',
+                        sets: Array.isArray(e.sets) && e.sets.length > 0
+                            ? e.sets.map(function (s) { return { weight: Number(s.weight) || 0, reps: Number(s.reps) || 10, done: false }; })
+                            : [{ weight: 20, reps: 10, done: false }]
+                    };
+                })
+            });
+            appState.activeRoutineId = id;
+            saveLocalState();
+            showToast('Rutina copiada');
+            switchTab('entreno');
+        }
+
+        function openNewPostModal() {
+            var r = getActiveRoutine();
+            openCustomModal('<div class="flex justify-between items-center mb-3"><h3 class="text-base font-bold text-white">Publicar plan</h3><button onclick="closeCustomModal()" class="text-gray-400"><i class="fa-solid fa-xmark"></i></button></div>' +
+                '<div class="space-y-3 mb-4">' +
+                '<input id="post-time" type="time" value="' + escapeHtml(appState.profile.preferred_time || '18:30') + '" class="w-full bg-obsidian border border-borderDark rounded-xl px-3 py-2 text-sm text-white">' +
+                '<input id="post-routine" type="text" value="' + escapeHtml(r ? r.name : '') + '" placeholder="Rutina / Enfoque" class="w-full bg-obsidian border border-borderDark rounded-xl px-3 py-2 text-sm text-white">' +
+                '<input id="post-note" type="text" placeholder="Nota opcional" class="w-full bg-obsidian border border-borderDark rounded-xl px-3 py-2 text-sm text-white"></div>' +
+                '<button onclick="submitNewPost()" class="w-full py-3 rounded-xl bg-electric text-obsidian font-bold text-sm">Publicar</button>');
+        }
+
+        function submitNewPost() {
+            var tEl = document.getElementById('post-time');
+            var rEl = document.getElementById('post-routine');
+            var nEl = document.getElementById('post-note');
+            var rName = rEl ? rEl.value.trim() : '';
+            if (!rName) { return; }
+            var post = {
+                author_id: appState.profile.id,
+                author_name: appState.profile.name || 'Atleta',
+                time_slot: tEl ? tEl.value : '18:30',
+                routine_name: rName,
+                note: nEl ? nEl.value.trim() : '',
+                attendees: [{ id: appState.profile.id, name: appState.profile.name || 'Atleta' }]
+            };
+            if (isSupabaseConnected && supabaseClient) {
+                supabaseClient.from('coord_posts').insert(post).then(function (res) {
+                    if (res.error) { showToast('Error al publicar'); return; }
+                    fetchCoordPostsFromSupabase();
+                });
+            } else {
+                post.id = 'p-' + Date.now();
+                appState.coordPosts.unshift(post);
+                saveLocalState();
+                render();
+            }
+            closeCustomModal();
+            showToast('Plan publicado');
+        }
+
+        function toggleJoinCoordPost(postId) {
+            var p = appState.coordPosts.find(function (item) { return String(item.id) === String(postId); });
+            if (!p) { return; }
+            var atts = Array.isArray(p.attendees) ? p.attendees.slice() : [];
+            var idx = -1;
+            var i;
+            for (i = 0; i < atts.length; i++) {
+                if (atts[i].id === appState.profile.id) { idx = i; }
+            }
+            if (idx > -1) { atts.splice(idx, 1); } else { atts.push({ id: appState.profile.id, name: appState.profile.name || 'Atleta' }); }
+            if (isSupabaseConnected && supabaseClient) {
+                supabaseClient.from('coord_posts').update({ attendees: atts }).eq('id', postId).then(function () { fetchCoordPostsFromSupabase(); });
+            } else {
+                p.attendees = atts;
+                saveLocalState();
+                render();
+            }
+        }
+
+        function sendChatMessage() {
+            var el = document.getElementById('chat-input');
+            var text = el ? el.value.trim() : '';
+            if (!text) { return; }
+            var msg = {
+                author_id: appState.profile.id,
+                author_name: appState.profile.name || 'Atleta',
+                msg_type: 'text',
+                text: text,
+                payload: null
+            };
+            if (el) { el.value = ''; }
+            if (isSupabaseConnected && supabaseClient) {
+                supabaseClient.from('chat_messages').insert(msg).then(function () { fetchChatMessagesFromSupabase(); });
+            } else {
+                msg.id = 'm-' + Date.now();
+                appState.chatMessages.push(msg);
+                saveLocalState();
+                render();
+                scrollChatToBottom();
+            }
+        }
+
+        function saveProfileChanges() {
+            var nEl = document.getElementById('profile-name');
+            var tEl = document.getElementById('profile-time');
+            var name = nEl ? nEl.value.trim() : '';
+            if (!name) { showToast('Escribe tu nombre'); return; }
+            appState.profile.name = name;
+            appState.profile.preferred_time = tEl ? tEl.value : '18:30';
+            syncProfileToSupabase();
+            showToast('Perfil guardado');
+            render();
+        }
+
+        function exportDataJSON() {
+            var blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'gymsync-backup.json';
+            a.click();
+            showToast('JSON descargado');
+        }
+
+        function exportDataCSV() {
+            var rows = ['Fecha,Rutina,Energia,Volumen'];
+            var i;
+            for (i = 0; i < appState.history.length; i++) {
+                var h = appState.history[i];
+                rows.push('"' + h.date + '","' + h.routineName + '","' + (h.energy || '') + '",' + String(h.totalVolume || 0));
+            }
+            var blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'gymsync-historial.csv';
+            a.click();
+            showToast('CSV descargado');
+        }
+
+        function resetAllData() {
+            localStorage.removeItem(STORAGE_KEY);
+            location.reload();
+        }
+
+        function formatTime(sec) {
+            return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+        }
+        function updateTimerUI() {
+            var d = document.getElementById('timer-display');
+            var ht = document.getElementById('header-timer-text');
+            var tn = document.getElementById('timer-turn-name');
+            if (d) { d.textContent = formatTime(timerRemaining); }
+            if (ht) { ht.textContent = isTimerRunning ? formatTime(timerRemaining) : 'Descanso'; }
+            if (tn) { tn.textContent = turnList[currentTurnIndex] || 'Tú'; }
+        }
+        function openTimerModal() { document.getElementById('timer-modal').classList.remove('hidden'); updateTimerUI(); }
+        function closeTimerModal() { document.getElementById('timer-modal').classList.add('hidden'); }
+        function setTimerSeconds(s) {
+            clearInterval(timerInterval);
+            isTimerRunning = false;
+            timerTotalSeconds = s;
+            timerRemaining = s;
+            document.getElementById('timer-start-btn').innerHTML = '<i class="fa-solid fa-play"></i> Iniciar';
+            document.getElementById('timer-status').textContent = 'Configurado a ' + String(s) + 's';
+            updateTimerUI();
+        }
+        function toggleTimer() {
+            var btn = document.getElementById('timer-start-btn');
+            var st = document.getElementById('timer-status');
+            if (isTimerRunning) {
+                clearInterval(timerInterval);
+                isTimerRunning = false;
+                btn.innerHTML = '<i class="fa-solid fa-play"></i> Reanudar';
+                st.textContent = 'En pausa';
+            } else {
+                if (timerRemaining <= 0) { timerRemaining = timerTotalSeconds; }
+                isTimerRunning = true;
+                btn.innerHTML = '<i class="fa-solid fa-pause"></i> Pausar';
+                st.textContent = 'Descansando...';
+                timerInterval = setInterval(function () {
+                    timerRemaining--;
+                    updateTimerUI();
+                    if (timerRemaining <= 0) {
+                        clearInterval(timerInterval);
+                        isTimerRunning = false;
+                        btn.innerHTML = '<i class="fa-solid fa-play"></i> Iniciar';
+                        st.textContent = '¡Descanso terminado!';
+                        showToast('¡Descanso terminado!');
+                    }
+                }, 1000);
+            }
+            updateTimerUI();
+        }
+        function resetTimer() {
+            clearInterval(timerInterval);
+            isTimerRunning = false;
+            timerRemaining = timerTotalSeconds;
+            document.getElementById('timer-start-btn').innerHTML = '<i class="fa-solid fa-play"></i> Iniciar';
+            document.getElementById('timer-status').textContent = 'Listo para empezar';
+            updateTimerUI();
+        }
+        function nextTurn() {
+            currentTurnIndex = (currentTurnIndex + 1) % turnList.length;
+            updateTimerUI();
+        }
+        function openTurnNamesModal() {
+            openCustomModal('<div class="flex justify-between items-center mb-3"><h3 class="text-sm font-bold text-white">Nombres para turnos</h3><button onclick="closeCustomModal()" class="text-gray-400"><i class="fa-solid fa-xmark"></i></button></div>' +
+                '<input id="turn-names-input" type="text" value="' + escapeHtml(turnList.join(', ')) + '" placeholder="Tú, Carlos, Lucía" class="w-full bg-obsidian border border-borderDark rounded-xl px-3 py-2 text-xs text-white mb-4">' +
+                '<button onclick="saveTurnNames()" class="w-full py-2.5 rounded-xl bg-electric text-obsidian font-bold text-xs">Guardar turnos</button>');
+        }
+        function saveTurnNames() {
+            var el = document.getElementById('turn-names-input');
+            var parts = (el ? el.value : '').split(',').map(function (s) { return s.trim(); }).filter(function (s) { return s.length > 0; });
+            if (parts.length > 0) { turnList = parts; currentTurnIndex = 0; }
+            closeCustomModal();
+            updateTimerUI();
+        }
+
+        function boot() {
+            loadLocalState();
+            initSupabase();
+            render();
+            if (!appState.onboarded || !appState.profile.name) {
+                openOnboardingModal();
+            }
+        }
+
+        boot();
+    </script>
+</body>
+</html>
